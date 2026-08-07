@@ -1,0 +1,117 @@
+name: meshcore
+
+# Alle Credentials kommen aus .env. Nichts Geheimes in dieser Datei.
+
+services:
+  # ---------------------------------------------------------------------
+  # Lokaler Broker. Spiegel fuer alles, was die Bridge nach oben schickt.
+  # ---------------------------------------------------------------------
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: meshcore-mosquitto
+    restart: unless-stopped
+    # Host-Ports ueber .env anpassbar, falls 1883/9001 schon belegt sind.
+    # Container-intern bleibt es 1883/9001; die Bridge nutzt den Netzwerknamen.
+    ports:
+      - "${MOSQUITTO_HOST_PORT:-1883}:1883"
+      - "${MOSQUITTO_WS_HOST_PORT:-9001}:9001"
+    environment:
+      # nur fuer den Healthcheck, nicht fuer den Broker selbst
+      MOSQ_USER: ${LOCAL_MQTT_USER}
+      MOSQ_PASS: ${LOCAL_MQTT_PASS}
+    volumes:
+      - ./config/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./config/mosquitto/passwd:/mosquitto/config/passwd:ro
+      - mosquitto-data:/mosquitto/data
+      - mosquitto-log:/mosquitto/log
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -h 127.0.0.1 -p 1883 -u \"$$MOSQ_USER\" -P \"$$MOSQ_PASS\" -t '$$SYS/broker/uptime' -C 1 -W 3 >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - meshcore
+
+  # ---------------------------------------------------------------------
+  # Bridge: MeshCore-Companion (TCP 5000) -> MQTT1 lokal, MQTT2 carinthiamesh
+  #
+  # Broker werden ab MQTT1 fortlaufend gesucht und beim ersten fehlenden
+  # PACKETCAPTURE_MQTT<n>_ENABLED abgebrochen. Nummern also lueckenlos halten.
+  # ---------------------------------------------------------------------
+  bridge:
+    image: ghcr.io/agessaman/meshcore-packet-capture:latest
+    container_name: meshcore-bridge
+    restart: unless-stopped
+    depends_on:
+      mosquitto:
+        condition: service_healthy
+    volumes:
+      # Ersetzt das Image-Config-Verzeichnis komplett. Damit ist auch das
+      # mitgelieferte config.d/10-letsmesh.toml weg, das sonst die Slots
+      # MQTT1/MQTT2 mit den LetsMesh-Brokern belegen wuerde.
+      - ./config/meshcore-etc:/etc/meshcore-packet-capture:ro
+      - bridge-data:/app/data
+    environment:
+      # --- Quelle: Companion ueber TCP ---
+      PACKETCAPTURE_CONNECTION_TYPE: tcp
+      PACKETCAPTURE_TCP_HOST: ${MESHCORE_TCP_HOST}
+      PACKETCAPTURE_TCP_PORT: ${MESHCORE_TCP_PORT}
+      PACKETCAPTURE_TCP_KEEPALIVE_ENABLED: "true"
+
+      # --- Global ---
+      PACKETCAPTURE_IATA: ${CARINTHIA_IATA}
+      PACKETCAPTURE_OWNER_PUBLIC_KEY: ${OWNER_PUBLIC_KEY}
+      PACKETCAPTURE_LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      PACKETCAPTURE_DATA_DIR: /app/data
+      PACKETCAPTURE_ADVERT_INTERVAL_HOURS: ${ADVERT_INTERVAL_HOURS:-11}
+      PACKETCAPTURE_DECODE_PAYLOADS: "true"
+
+      # --- MQTT1: lokaler Mosquitto ---
+      PACKETCAPTURE_MQTT1_ENABLED: "true"
+      PACKETCAPTURE_MQTT1_NAME: local-mosquitto
+      PACKETCAPTURE_MQTT1_SERVER: mosquitto
+      PACKETCAPTURE_MQTT1_PORT: "1883"
+      PACKETCAPTURE_MQTT1_TRANSPORT: tcp
+      PACKETCAPTURE_MQTT1_USE_TLS: "false"
+      PACKETCAPTURE_MQTT1_USE_AUTH_TOKEN: "false"
+      PACKETCAPTURE_MQTT1_USERNAME: ${LOCAL_MQTT_USER:-}
+      PACKETCAPTURE_MQTT1_PASSWORD: ${LOCAL_MQTT_PASS:-}
+      PACKETCAPTURE_MQTT1_KEEPALIVE: "60"
+      PACKETCAPTURE_MQTT1_QOS: "0"
+      PACKETCAPTURE_MQTT1_RETAIN: "true"
+      PACKETCAPTURE_MQTT1_INCLUDE_DECODED: "true"
+
+      # --- MQTT2: carinthiamesh, WSS auf 443, User/Passwort ---
+      PACKETCAPTURE_MQTT2_ENABLED: ${CARINTHIA_ENABLED:-true}
+      PACKETCAPTURE_MQTT2_NAME: carinthiamesh
+      PACKETCAPTURE_MQTT2_SERVER: ${CARINTHIA_HOST}
+      PACKETCAPTURE_MQTT2_PORT: ${CARINTHIA_PORT}
+      PACKETCAPTURE_MQTT2_TRANSPORT: ${CARINTHIA_TRANSPORT}
+      PACKETCAPTURE_MQTT2_USE_TLS: ${CARINTHIA_TLS}
+      PACKETCAPTURE_MQTT2_TLS_VERIFY: ${CARINTHIA_TLS_VERIFY}
+      PACKETCAPTURE_MQTT2_USE_AUTH_TOKEN: "false"
+      PACKETCAPTURE_MQTT2_USERNAME: ${CARINTHIA_USER}
+      PACKETCAPTURE_MQTT2_PASSWORD: ${CARINTHIA_PASS}
+      PACKETCAPTURE_MQTT2_KEEPALIVE: "120"
+      PACKETCAPTURE_MQTT2_QOS: "0"
+      PACKETCAPTURE_MQTT2_RETAIN: "true"
+    # Healthcheck kommt aus dem Image (python -c "import meshcore"), Intervall 30s.
+    # Er prueft nur die Lauffaehigkeit, nicht die Verbindung - Verbindungszustand
+    # steht in den Logs.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    networks:
+      - meshcore
+
+networks:
+  meshcore:
+    driver: bridge
+
+volumes:
+  mosquitto-data:
+  mosquitto-log:
+  bridge-data:

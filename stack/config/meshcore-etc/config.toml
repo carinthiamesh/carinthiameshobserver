@@ -1,0 +1,43 @@
+# Basis-Config fuer meshcore-packet-capture.
+#
+# Dieses Verzeichnis wird als /etc/meshcore-packet-capture eingehaengt und
+# ersetzt damit die Image-Defaults samt config.d/10-letsmesh.toml.
+#
+# Reihenfolge: echte Prozess-Umgebung (docker-compose environment:) schlaegt
+# TOML. Was hier steht, ist also nur Default fuer alles, was compose nicht setzt.
+# Keine Credentials hier - Broker werden ueber PACKETCAPTURE_MQTT<n>_* aus .env
+# konfiguriert. Absichtlich kein [[broker]]-Block.
+
+[general]
+iata = "XXX"          # wird von PACKETCAPTURE_IATA aus .env ueberschrieben
+log_level = "INFO"
+
+[topics]
+status  = "meshcore/{IATA}/{PUBLIC_KEY}/status"
+packets = "meshcore/{IATA}/{PUBLIC_KEY}/packets"
+
+[capture]
+connection_type = "tcp"
+tcp_host = "127.0.0.1"
+tcp_port = 5000
+timeout = 30
+data_dir = "/app/data"
+
+max_connection_retries = 5
+connection_retry_delay = 5
+connection_retry_delay_max = 300
+connection_retry_backoff_multiplier = 2.0
+connection_retry_jitter = true
+health_check_interval = 30
+
+tcp_keepalive_enabled = true
+tcp_keepalive_idle = 10
+tcp_keepalive_interval = 5
+tcp_keepalive_count = 3
+
+max_mqtt_retries = 5
+mqtt_retry_delay = 5
+rf_data_timeout = 15.0
+
+decode_payloads = true
+decode_include_public = true

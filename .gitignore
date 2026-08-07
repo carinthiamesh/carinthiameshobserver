@@ -1,0 +1,15 @@
+# Secrets - niemals committen
+.env
+.env.local
+*.env
+!.env.example
+stack/config/mosquitto/passwd
+
+# Laufzeitdaten
+data/
+logs/
+*.db
+*.sqlite
+
+# lokale Tooling-Konfiguration
+.claude/
