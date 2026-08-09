@@ -65,8 +65,9 @@ Netz sind.
 > gleichzeitige TCP-Clients. Dieser Stack sendet weiterhin nichts — aber wer
 > einen zweiten Client anhängt, kann über denselben Node sehr wohl senden.
 >
-> Bei uns läuft dafür `meshinfra` auf host-node-02 (`ipnet-mesh/meshcore-mqtt`,
-> Topic-Prefix `meshinfra`, eigener Automatik-Kanal, eigener Rate-Limit-Layer).
+> Bei uns läuft dafür ein zweiter Stack auf einem eigenen Host im selben Netz
+> (`ipnet-mesh/meshcore-mqtt`, eigener Topic-Prefix, eigener Automatik-Kanal,
+> eigener Rate-Limit-Layer).
 > **Der Node ist damit nicht mehr ausschließlich empfangend.** Der
 > Observer-Betrieb bleibt davon unberührt: beide Verbindungen stehen parallel,
 > die Paketzählung läuft über den Verbindungsaufbau des zweiten Clients hinweg
@@ -310,7 +311,7 @@ nie ein Paket. Das Preset gibt der Netzbetreiber vor.
 ### Prüfen, ob der Node erreichbar ist
 
 ```bash
-timeout 2 bash -c 'echo > /dev/tcp/192.168.1.50/5000' && echo "erreichbar" || echo "NICHT erreichbar"
+timeout 2 bash -c 'echo > /dev/tcp/<NODE_IP>/5000' && echo "erreichbar" || echo "NICHT erreichbar"
 ```
 
 Die IP nicht raten. Im Router nachsehen oder das Subnetz absuchen:
@@ -446,7 +447,7 @@ docker compose logs -f bridge
 Erwartet:
 
 ```
-Connecting via TCP to 192.168.1.50:5000
+Connecting via TCP to <NODE_IP>:5000
 Connected to: {'public_key': '…', 'name': 'DEIN-NODE', 'radio_freq': 869.618, …}
 Connected to local-mosquitto at mosquitto:1883 (transport=tcp, tls=False)
 Connected to carinthiamesh at mqtt.example-mesh.org:443 (transport=websockets, tls=True)
