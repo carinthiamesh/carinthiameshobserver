@@ -61,6 +61,17 @@ Netz sind.
 - **Kein Ersatz für die Map.** Wenn dir die Map des Betreibers reicht, brauchst
   du den lokalen Teil nicht.
 
+> **Der Node kann mehr als dieser Stack.** Der MeshCore-Companion trägt mehrere
+> gleichzeitige TCP-Clients. Dieser Stack sendet weiterhin nichts — aber wer
+> einen zweiten Client anhängt, kann über denselben Node sehr wohl senden.
+>
+> Bei uns läuft dafür `meshinfra` auf host-node-02 (`ipnet-mesh/meshcore-mqtt`,
+> Topic-Prefix `meshinfra`, eigener Automatik-Kanal, eigener Rate-Limit-Layer).
+> **Der Node ist damit nicht mehr ausschließlich empfangend.** Der
+> Observer-Betrieb bleibt davon unberührt: beide Verbindungen stehen parallel,
+> die Paketzählung läuft über den Verbindungsaufbau des zweiten Clients hinweg
+> lückenlos weiter.
+
 ---
 
 ## 2. Das Konzept
@@ -107,9 +118,11 @@ sich beide an den Node hängen. Ein Programm, das doppelt publiziert.
 
 ### Was ein „Observer" ist
 
-Ein Observer ist ein Node plus Software, die dessen Beobachtungen meldet. Er
-sendet keine eigenen Inhalte ins Netz (außer dem normalen Advert, mit dem sich
-jeder Node vorstellt). Der Analyzer sieht:
+Ein Observer ist ein Node plus Software, die dessen Beobachtungen meldet. Diese
+Software sendet keine eigenen Inhalte ins Netz (außer dem normalen Advert, mit
+dem sich jeder Node vorstellt) — der Node selbst kann daneben durchaus einen
+zweiten, sendenden Client tragen, siehe Hinweis in Abschnitt 1. Der Analyzer
+sieht:
 
 > „Observer A hat Paket `28376B19…` mit SNR 13.25 gehört, Observer B dasselbe
 > Paket mit SNR 4.0."
