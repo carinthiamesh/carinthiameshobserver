@@ -333,7 +333,7 @@ zusätzlich **8765** (WebSocket) auf. Wer beides offen hat, ist der Node.
 ### Schritt 1 — Repo holen
 
 ```bash
-git clone https://github.com/achildrenmile/carinthiameshobserver.git
+git clone https://github.com/carinthiamesh/carinthiameshobserver.git
 cd carinthiameshobserver/stack
 ```
 
